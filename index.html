@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>ResourceLab — OS Resource Simulator</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <div><strong>ResourceLab<span class="brand-accent">.</span></strong><small>Operating Systems Laboratory</small></div>
+        </div>
+        <div class="top-actions"><button id="import-button" class="button subtle">Import</button><button id="export-button" class="button subtle">Export state</button><input type="file" id="import-file" accept=".json,application/json" hidden><button class="button primary" id="custom-button">+ Custom scenario</button></div>
+    </header>
+    <main class="workspace">
+        <section class="intro">
+            <div><p class="eyebrow">OS PROJECT / INTERACTIVE SIMULATION</p><h1>Resource allocation simulator</h1><p class="muted">Explore deadlock detection, avoidance and process recovery.</p></div>
+            <div class="scenario-control"><label for="scenario-select">Scenario</label><div class="scenario-row"><select id="scenario-select"></select><button id="reset-button" class="button" title="Restore the loaded scenario">Reset</button></div></div>
+        </section>
+        <section class="mode-bar" aria-label="Simulation policy">
+            <div class="segmented"><button id="avoidance-tab" aria-pressed="true">Avoidance <span>Banker's</span></button><button id="detection-tab" aria-pressed="false">Detection <span>+ Recovery</span></button></div>
+            <p id="mode-description"></p>
+        </section>
+        <div class="scenario-note"><span class="live-dot"></span><strong id="scenario-name"></strong><span id="scenario-description"></span></div>
+        <section class="metrics" aria-label="System status">
+            <article class="metric"><span>Active processes</span><strong id="active-count">—</strong><small id="process-breakdown"></small></article>
+            <article class="metric"><span>Resources in use</span><strong id="usage">—</strong><small id="usage-detail"></small></article>
+            <article class="metric" id="safety-metric"><span>Banker's safety</span><strong id="safe-status">—</strong><small id="safe-detail"></small></article>
+            <article class="metric" id="deadlock-metric"><span>Deadlock detection</span><strong id="deadlock-status">—</strong><small id="deadlock-detail"></small></article>
+        </section>
+        <div class="layout">
+            <div class="main-column">
+                <section class="panel">
+                    <div class="panel-head"><div><h2>System matrices</h2><p>Allocation, maximum claim, remaining need and current request.</p></div><span class="tag" id="dimensions"></span></div>
+                    <div id="matrix-container" class="table-scroll"></div>
+                    <div class="matrix-footer"><span><span class="legend-square"></span> Need = Max − Allocation</span><span>Available = Total − Σ Allocation</span></div>
+                </section>
+                <section class="panel">
+                    <div class="panel-head"><div><h2>Algorithm walkthrough</h2><p id="algorithm-subtitle"></p></div><button class="button small" id="trace-end">Run analysis</button></div>
+                    <div id="trace-result" class="trace-result"></div>
+                    <div class="trace-box">
+                        <div class="trace-meta"><span id="step-counter" class="eyebrow"></span><span id="step-percent"></span></div>
+                        <div class="progress-track"><div id="step-progress"></div></div>
+                        <h3 id="trace-title"></h3><p id="trace-detail"></p>
+                        <div class="trace-vectors"><div><span>Work (temporary available)</span><div id="work-vector" class="vector"></div></div><div><span>Hypothetical completion order</span><div id="sequence-vector" class="sequence"></div></div></div>
+                        <div class="trace-controls"><button class="button small" id="trace-first">↺ Restart</button><div><button class="button small" id="trace-prev">← Previous</button><button class="button primary small" id="trace-next">Next step →</button></div></div>
+                    </div>
+                </section>
+                <section class="panel">
+                    <div class="panel-head"><div><h2>Event log</h2><p>Latest allocation and recovery decisions.</p></div><button id="export-log" class="button small">Save log</button></div>
+                    <ol id="event-log" class="event-log" aria-live="polite"></ol>
+                </section>
+            </div>
+            <aside class="side-column">
+                <section class="panel">
+                    <div class="panel-head"><div><h2>Resource pool</h2><p>Allocated versus available instances.</p></div></div>
+                    <div id="resource-pool"></div>
+                    <div class="resource-legend"><span><i class="used"></i> Allocated</span><span><i class="free"></i> Available</span></div>
+                </section>
+                <section class="panel">
+                    <div class="panel-head"><div><h2>Process controls</h2><p>Request, release or recover resources.</p></div></div>
+                    <label for="process-select">Process</label><select id="process-select"></select>
+                    <div id="process-summary" class="process-summary"></div>
+                    <label>Resource quantities</label><div id="quantity-inputs" class="quantity-inputs"></div>
+                    <div class="action-grid"><button id="request-button" class="button primary">Request</button><button id="release-button" class="button">Release</button><button id="retry-button" class="button">Retry pending</button><button id="cancel-button" class="button">Cancel pending</button></div>
+                    <div class="divider"></div>
+                    <button id="complete-button" class="button full">Complete process</button>
+                    <button id="terminate-button" class="button danger full">Terminate / recover</button>
+                    <p class="hint">Completion returns all held resources. Termination simulates victim selection and recovery; no real OS process is affected.</p>
+                    <div id="action-feedback" role="status" class="feedback" hidden></div>
+                </section>
+                <section class="panel learn-panel">
+                    <h2>Understand the difference</h2>
+                    <p><strong>Unsafe ≠ deadlocked.</strong> Safety concerns maximum future needs. Detection concerns requests that are outstanding now.</p>
+                    <p><strong>Work is hypothetical.</strong> An analysis never releases real simulated allocations. Use Release, Complete or Terminate to change the state.</p>
+                </section>
+            </aside>
+        </div>
+        <footer><span>Deadlock Detection, Avoidance and Resource Allocation Simulator</span><span>BS Computer Engineering · Operating Systems</span></footer>
+    </main>
+    <dialog id="scenario-dialog">
+        <form id="scenario-form">
+            <div class="panel-head"><div><h2>Custom scenario</h2><p>Define total resources and each process's claim, allocation and pending request.</p></div><button id="close-dialog" type="button" class="button small">Close</button></div>
+            <label for="custom-name">Scenario name</label><input id="custom-name" maxlength="80" value="Custom scenario">
+            <div class="custom-dimensions"><label>Processes<input id="custom-processes" type="number" min="1" max="10" value="3" required></label><label>Resource types<input id="custom-resources" type="number" min="1" max="6" value="3" required></label><button id="resize-grid" type="button" class="button">Build grid</button></div>
+            <div id="custom-grid" class="table-scroll"></div>
+            <p class="hint">All entries must be whole nonnegative numbers. Max ≤ Total, Allocation ≤ Max, Request ≤ Need, and total allocated units cannot exceed Total.</p>
+            <p id="custom-error" class="error-text" role="alert"></p>
+            <div class="dialog-actions"><button class="button" id="edit-current" type="button">Use current values</button><button class="button primary" type="submit">Apply scenario</button></div>
+        </form>
+    </dialog>
+    <script src="js/core/vector.js"></script>
+    <script src="js/core/model.js"></script>
+    <script src="js/core/banker.js"></script>
+    <script src="js/core/detection.js"></script>
+    <script src="js/core/simulator.js"></script>
+    <script src="js/data/scenarios.js"></script>
+    <script src="js/ui/dashboard.js"></script>
+    <script src="js/ui/scenario-editor.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
